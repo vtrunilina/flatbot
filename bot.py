@@ -92,7 +92,14 @@ def collect(name: str, cfg: dict) -> list[Listing]:
     parse = parse_cian if name == "cian" else parse_avito
     out = []
     for p in range(1, cfg.get("pages", 1) + 1):
-        out += parse(fetch(cfg["url"], p))
+        html = fetch(cfg["url"], p)
+        page_items = parse(html)
+        if not page_items and p == 1:
+            # статус 200, но объявлений нет: почти наверняка страница проверки на бота
+            m = re.search(r"<title>(.*?)</title>", html, re.S | re.I)
+            title = (m.group(1).strip() if m else "без заголовка")[:80]
+            raise Blocked(f"страница без объявлений: «{title}», {len(html)} байт")
+        out += page_items
         time.sleep(random.uniform(2, 5))
     return out
 
@@ -107,6 +114,7 @@ def check_pets_on_page(l: Listing) -> None:
 def run_once(cfg: dict, db: sqlite3.Connection) -> None:
     first_run = db.execute("SELECT 1 FROM seen LIMIT 1").fetchone() is None
     new_total = sent = 0
+    any_ok = False
     for name, scfg in cfg["sources"].items():
         if not scfg.get("enabled") or not scfg.get("url"):
             continue
@@ -116,6 +124,7 @@ def run_once(cfg: dict, db: sqlite3.Connection) -> None:
             continue
         try:
             items = collect(name, scfg)
+            any_ok = True
             db.execute("DELETE FROM state WHERE k=?", (f"blocked_{name}",))
         except Blocked as e:
             log.warning("%s заблокировал запрос (%s)", name, e)
@@ -150,7 +159,7 @@ def run_once(cfg: dict, db: sqlite3.Connection) -> None:
             else:
                 log.debug("отсев %s: %s", l.key, why)
         db.commit()
-    if first_run:
+    if first_run and any_ok:
         tg_send("✅ Бот запущен и следит за новыми квартирами. Текущая выдача запомнена, "
                 "дальше буду присылать только новые подходящие.")
     log.info("новых: %d, отправлено: %d", new_total, sent)
