@@ -1,0 +1,35 @@
+# Настройки поиска. Токен и chat_id бота задаются переменными окружения
+# TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID (см. README.md).
+
+check_interval_sec: 300        # как часто проверять (5 минут)
+jitter_sec: 60                 # случайная добавка, чтобы не бить строго по таймеру
+
+filters:
+  max_price: 43000             # ₽/мес (коммуналка сверх цены не учитывается)
+  rooms: [1, 2]
+  min_floor: 2                 # не первый этаж
+  skip_last_floor: true        # не последний этаж
+  max_walk_min: 20             # пешком до метро, минут
+  stations:                    # достаточно, чтобы название содержалось в тексте
+    - Проспект Просвещения
+    - Парнас
+    - Озерки
+  pets: ignore                 # животных фильтрует сам сайт (pets=1 в ссылке Циана).
+                               # Для ссылок без такого фильтра: prefer / require
+  fetch_details_for_pets: false
+
+sources:
+  cian:
+    enabled: true
+    pages: 2                   # сколько страниц выдачи (по ~28 объявлений) смотреть
+    url: >-
+      https://spb.cian.ru/cat.php?deal_type=rent&engine_version=2&offer_type=flat&region=2
+      &room1=1&room2=1&type=4&maxprice=43000&pets=1&sort=creation_date_desc
+  avito:
+    # Включите фильтр «Можно с животными» на сайте и вставьте ссылку.
+    # Авито часто блокирует запросы (429 / "проблема с IP"). Лучше работает с домашнего IP.
+    # Если блокирует, бот один раз сообщит об этом в Telegram и сделает паузу.
+    enabled: false
+    pages: 1
+    # Откройте поиск на avito.ru с нужными фильтрами, отсортируйте по дате и вставьте ссылку.
+    url: ""
